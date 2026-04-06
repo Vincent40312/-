@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>店家結帳系統 Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green: #2d6a4f;
+    --green-light: #52b788;
+    --green-pale: #d8f3dc;
+    --accent: #f4a261;
+    --red: #e63946;
+    --bg: #f8fdf9;
+    --surface: #ffffff;
+    --surface2: #f0faf2;
+    --text: #1b2e22;
+    --text-muted: #6b8f71;
+    --border: #c3e6cb;
+    --shadow: 0 2px 12px rgba(45,106,79,0.10);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Noto Sans TC', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: 80px;
+  }
+
+  /* Header */
+  .header {
+    background: var(--green);
+    color: #fff;
+    padding: 18px 20px 14px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 16px rgba(45,106,79,0.25);
+  }
+  .header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .header h1 { font-size: 1.2rem; font-weight: 900; letter-spacing: 0.02em; }
+  .header .date { font-size: 0.78rem; opacity: 0.75; margin-top: 2px; }
+  .today-total {
+    background: rgba(255,255,255,0.15);
+    border-radius: 10px;
+    padding: 6px 14px;
+    text-align: right;
+  }
+  .today-total .label { font-size: 0.7rem; opacity: 0.8; }
+  .today-total .amount { font-family: 'DM Mono', monospace; font-size: 1.3rem; font-weight: 700; }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    background: var(--surface);
+    border-bottom: 2px solid var(--border);
+    position: sticky;
+    top: 72px;
+    z-index: 99;
+  }
+  .tab {
+    flex: 1;
+    padding: 12px;
+    text-align: center;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    transition: all 0.2s;
+  }
+  .tab.active {
+    color: var(--green);
+    border-bottom-color: var(--green-light);
+    background: var(--surface2);
+  }
+
+  /* Panels */
+  .panel { display: none; padding: 16px; }
+  .panel.active { display: block; }
+
+  /* Product Grid */
+  .section-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .product-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .product-card {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    user-select: none;
+    position: relative;
+    overflow: hidden;
+  }
+  .product-card:active { transform: scale(0.97); }
+  .product-card.low-stock { border-color: #ffc107; }
+  .product-card.out-of-stock { border-color: var(--red); opacity: 0.5; pointer-events: none; }
+  .product-card .emoji { font-size: 2rem; display: block; margin-bottom: 4px; }
+  .product-card .name { font-size: 0.9rem; font-weight: 700; }
+  .product-card .price { font-family: 'DM Mono', monospace; color: var(--green); font-weight: 700; font-size: 0.95rem; margin-top: 2px; }
+  .product-card .stock { font-size: 0.72rem; color: var(--text-muted); margin-top: 4px; }
+  .product-card .stock.low { color: #e67e22; font-weight: 700; }
+  .product-card .stock.out { color: var(--red); font-weight: 700; }
+  .product-card .badge {
+    position: absolute;
+    top: 8px; right: 8px;
+    background: var(--green-light);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    border-radius: 20px;
+    padding: 2px 8px;
+  }
+
+  /* Cart */
+  .cart-items { background: var(--surface); border-radius: 14px; border: 2px solid var(--border); overflow: hidden; margin-bottom: 14px; }
+  .cart-item {
+    display: flex;
+    align-items: center;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    gap: 10px;
+    animation: slideIn 0.2s ease;
+  }
+  .cart-item:last-child { border-bottom: none; }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+  .cart-item .item-name { flex: 1; font-weight: 600; font-size: 0.9rem; }
+  .cart-item .item-price { font-family: 'DM Mono', monospace; font-size: 0.85rem; color: var(--text-muted); width: 55px; text-align: right; }
+  .qty-btn {
+    width: 28px; height: 28px;
+    border: none;
+    border-radius: 8px;
+    font-size: 1.1rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+  }
+  .qty-btn.minus { background: #fee2e2; color: var(--red); }
+  .qty-btn.plus { background: var(--green-pale); color: var(--green); }
+  .qty-btn:active { transform: scale(0.9); }
+  .qty-display { font-family: 'DM Mono', monospace; font-weight: 700; width: 22px; text-align: center; }
+  .empty-cart {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+  }
+  .empty-cart .icon { font-size: 2.5rem; display: block; margin-bottom: 8px; }
+
+  /* Summary */
+  .summary {
+    background: var(--surface);
+    border-radius: 14px;
+    border: 2px solid var(--border);
+    padding: 14px 16px;
+    margin-bottom: 14px;
+  }
+  .summary-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 0;
+    font-size: 0.9rem;
+  }
+  .summary-row.total {
+    border-top: 2px solid var(--border);
+    margin-top: 8px;
+    padding-top: 12px;
+    font-weight: 900;
+    font-size: 1.2rem;
+    color: var(--green);
+  }
+  .summary-row.total span:last-child { font-family: 'DM Mono', monospace; }
+
+  /* Buttons */
+  .btn-checkout {
+    width: 100%;
+    padding: 16px;
+    background: var(--green);
+    color: #fff;
+    border: none;
+    border-radius: 14px;
+    font-family: 'Noto Sans TC', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 900;
+    cursor: pointer;
+    letter-spacing: 0.04em;
+    transition: all 0.2s;
+    box-shadow: 0 4px 16px rgba(45,106,79,0.3);
+  }
+  .btn-checkout:active { transform: scale(0.98); }
+  .btn-checkout:disabled { background: #ccc; box-shadow: none; }
+
+  /* Daily Report */
+  .report-summary {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .report-card {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    text-align: center;
+  }
+  .report-card .r-label { font-size: 0.72rem; color: var(--text-muted); font-weight: 700; margin-bottom: 4px; }
+  .report-card .r-value { font-family: 'DM Mono', monospace; font-size: 1.4rem; font-weight: 700; color: var(--green); }
+  .report-card.accent { border-color: var(--accent); }
+  .report-card.accent .r-value { color: var(--accent); }
+
+  .tx-list { background: var(--surface); border-radius: 14px; border: 2px solid var(--border); overflow: hidden; }
+  .tx-item {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+  .tx-item:last-child { border-bottom: none; }
+  .tx-time { font-family: 'DM Mono', monospace; font-size: 0.75rem; color: var(--text-muted); }
+  .tx-detail { font-size: 0.82rem; color: var(--text-muted); margin-top: 2px; }
+  .tx-amount { font-family: 'DM Mono', monospace; font-weight: 700; color: var(--green); font-size: 1rem; }
+
+  /* Inventory */
+  .inv-item {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .inv-item .inv-emoji { font-size: 1.6rem; }
+  .inv-item .inv-info { flex: 1; }
+  .inv-item .inv-name { font-weight: 700; font-size: 0.92rem; }
+  .inv-item .inv-price { font-size: 0.78rem; color: var(--text-muted); }
+  .inv-stock-control { display: flex; align-items: center; gap: 8px; }
+  .inv-stock-val { font-family: 'DM Mono', monospace; font-weight: 700; font-size: 1rem; width: 35px; text-align: center; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 90px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--green);
+    color: #fff;
+    padding: 10px 22px;
+    border-radius: 50px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    opacity: 0;
+    transition: all 0.3s;
+    pointer-events: none;
+    z-index: 999;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Bottom Nav */
+  .bottom-nav {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: var(--surface);
+    border-top: 2px solid var(--border);
+    display: flex;
+    z-index: 200;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .nav-item {
+    flex: 1;
+    padding: 10px 4px 8px;
+    text-align: center;
+    cursor: pointer;
+    color: var(--text-muted);
+    font-size: 0.68rem;
+    font-weight: 700;
+    transition: color 0.2s;
+  }
+  .nav-item .nav-icon { font-size: 1.4rem; display: block; }
+  .nav-item.active { color: var(--green); }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 500;
+    display: flex; align-items: flex-end;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  .modal-overlay.show { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--surface);
+    width: 100%;
+    border-radius: 24px 24px 0 0;
+    padding: 24px 20px 40px;
+    transform: translateY(100%);
+    transition: transform 0.3s;
+  }
+  .modal-overlay.show .modal { transform: none; }
+  .modal h2 { font-size: 1.3rem; font-weight: 900; margin-bottom: 16px; text-align: center; }
+  .success-icon { font-size: 3rem; text-align: center; display: block; margin-bottom: 10px; }
+  .modal-amount { font-family: 'DM Mono', monospace; font-size: 2.5rem; font-weight: 900; color: var(--green); text-align: center; margin-bottom: 20px; }
+  .modal-items { background: var(--surface2); border-radius: 12px; padding: 12px 14px; margin-bottom: 20px; }
+  .modal-item-row { display: flex; justify-content: space-between; font-size: 0.88rem; padding: 4px 0; }
+  .btn-confirm {
+    width: 100%;
+    padding: 14px;
+    background: var(--green);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    font-family: 'Noto Sans TC', sans-serif;
+    font-size: 1rem;
+    font-weight: 900;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="header-top">
+    <div>
+      <h1>🏪 我的小店</h1>
+      <div class="date" id="todayDate"></div>
+    </div>
+    <div class="today-total">
+      <div class="label">今日營業額</div>
+      <div class="amount" id="headerTotal">$0</div>
+    </div>
+  </div>
+</div>
+
+<!-- Tabs -->
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('sell')">🛒 銷售</div>
+  <div class="tab" onclick="switchTab('report')">📊 今日報表</div>
+  <div class="tab" onclick="switchTab('inventory')">📦 庫存</div>
+</div>
+
+<!-- 銷售頁 -->
+<div class="panel active" id="panel-sell">
+  <p class="section-title">選擇商品</p>
+  <div class="product-grid" id="productGrid"></div>
+
+  <p class="section-title">購物車</p>
+  <div class="cart-items" id="cartItems">
+    <div class="empty-cart"><span class="icon">🛒</span>點擊上方商品加入購物車</div>
+  </div>
+
+  <div class="summary" id="summaryBox" style="display:none">
+    <div class="summary-row"><span>小計</span><span id="subtotal">$0</span></div>
+    <div class="summary-row total"><span>合計</span><span id="cartTotal">$0</span></div>
+  </div>
+
+  <button class="btn-checkout" id="checkoutBtn" disabled onclick="openCheckout()">結帳</button>
+</div>
+
+<!-- 報表頁 -->
+<div class="panel" id="panel-report">
+  <div class="report-summary">
+    <div class="report-card">
+      <div class="r-label">今日營業額</div>
+      <div class="r-value" id="rTotal">$0</div>
+    </div>
+    <div class="report-card accent">
+      <div class="r-label">交易筆數</div>
+      <div class="r-value" id="rCount">0</div>
+    </div>
+    <div class="report-card">
+      <div class="r-label">已售商品數</div>
+      <div class="r-value" id="rItems">0</div>
+    </div>
+    <div class="report-card accent">
+      <div class="r-label">平均客單價</div>
+      <div class="r-value" id="rAvg">$0</div>
+    </div>
+  </div>
+  <p class="section-title">交易明細</p>
+  <div class="tx-list" id="txList">
+    <div class="empty-cart"><span class="icon">📋</span>今天還沒有交易紀錄</div>
+  </div>
+</div>
+
+<!-- 庫存頁 -->
+<div class="panel" id="panel-inventory">
+  <p class="section-title">庫存盤點</p>
+  <div id="invList"></div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Checkout Modal -->
+<div class="modal-overlay" id="checkoutModal">
+  <div class="modal">
+    <span class="success-icon">✅</span>
+    <h2>確認結帳</h2>
+    <div class="modal-amount" id="modalAmount">$0</div>
+    <div class="modal-items" id="modalItems"></div>
+    <button class="btn-confirm" onclick="confirmCheckout()">確認收款，完成結帳</button>
+  </div>
+</div>
+
+<script>
+// --- Data ---
+let products = [
+  { id:1, name:'珍珠奶茶', price:60, stock:20, emoji:'🧋' },
+  { id:2, name:'美式咖啡', price:50, stock:15, emoji:'☕' },
+  { id:3, name:'雞排', price:75, stock:10, emoji:'🍗' },
+  { id:4, name:'薯條', price:45, stock:18, emoji:'🍟' },
+  { id:5, name:'綠茶', price:40, stock:25, emoji:'🍵' },
+  { id:6, name:'三明治', price:65, stock:8,  emoji:'🥪' },
+];
+
+let cart = {}; // id -> qty
+let transactions = [];
+
+function getDate() {
+  const d = new Date();
+  return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${['日','一','二','三','四','五','六'][d.getDay()]}`;
+}
+function getTime() {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+
+document.getElementById('todayDate').textContent = getDate();
+
+// --- Tabs ---
+function switchTab(tab) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-'+tab).classList.add('active');
+  event.target.classList.add('active');
+  if(tab==='report') renderReport();
+  if(tab==='inventory') renderInventory();
+}
+
+// --- Products ---
+function renderProducts() {
+  const grid = document.getElementById('productGrid');
+  grid.innerHTML = products.map(p => {
+    const low = p.stock > 0 && p.stock <= 5;
+    const out = p.stock === 0;
+    const cls = out ? 'out-of-stock' : low ? 'low-stock' : '';
+    const stockLabel = out ? '已售完' : low ? `僅剩 ${p.stock}` : `庫存 ${p.stock}`;
+    const stockCls = out ? 'out' : low ? 'low' : '';
+    return `<div class="product-card ${cls}" onclick="addToCart(${p.id})">
+      <span class="emoji">${p.emoji}</span>
+      <div class="name">${p.name}</div>
+      <div class="price">$${p.price}</div>
+      <div class="stock ${stockCls}">${stockLabel}</div>
+    </div>`;
+  }).join('');
+}
+
+// --- Cart ---
+function addToCart(id) {
+  const p = products.find(x=>x.id===id);
+  if(!p || p.stock===0) return;
+  const curQty = cart[id]||0;
+  if(curQty >= p.stock) { showToast('庫存不足！'); return; }
+  cart[id] = curQty + 1;
+  renderCart();
+  showToast(`已加入 ${p.emoji} ${p.name}`);
+}
+
+function updateQty(id, delta) {
+  cart[id] = (cart[id]||0) + delta;
+  if(cart[id] <= 0) delete cart[id];
+  renderCart();
+}
+
+function renderCart() {
+  const container = document.getElementById('cartItems');
+  const keys = Object.keys(cart);
+  if(keys.length===0) {
+    container.innerHTML = '<div class="empty-cart"><span class="icon">🛒</span>點擊上方商品加入購物車</div>';
+    document.getElementById('summaryBox').style.display='none';
+    document.getElementById('checkoutBtn').disabled=true;
+    document.getElementById('headerTotal').textContent = '$'+getTodayTotal();
+    return;
+  }
+  container.innerHTML = keys.map(id=>{
+    const p = products.find(x=>x.id==id);
+    const qty = cart[id];
+    return `<div class="cart-item">
+      <span>${p.emoji}</span>
+      <span class="item-name">${p.name}</span>
+      <button class="qty-btn minus" onclick="updateQty(${id},-1)">−</button>
+      <span class="qty-display">${qty}</span>
+      <button class="qty-btn plus" onclick="updateQty(${id},1)">+</button>
+      <span class="item-price">$${p.price*qty}</span>
+    </div>`;
+  }).join('');
+
+  const total = getCartTotal();
+  document.getElementById('subtotal').textContent='$'+total;
+  document.getElementById('cartTotal').textContent='$'+total;
+  document.getElementById('summaryBox').style.display='block';
+  document.getElementById('checkoutBtn').disabled=false;
+}
+
+function getCartTotal() {
+  return Object.entries(cart).reduce((s,[id,qty])=>{
+    const p=products.find(x=>x.id==id); return s+(p?p.price*qty:0);
+  },0);
+}
+function getTodayTotal() {
+  return transactions.reduce((s,t)=>s+t.amount,0);
+}
+
+// --- Checkout ---
+function openCheckout() {
+  const total = getCartTotal();
+  document.getElementById('modalAmount').textContent='$'+total;
+  const items = Object.entries(cart).map(([id,qty])=>{
+    const p=products.find(x=>x.id==id);
+    return `<div class="modal-item-row"><span>${p.emoji} ${p.name} x${qty}</span><span>$${p.price*qty}</span></div>`;
+  }).join('');
+  document.getElementById('modalItems').innerHTML=items;
+  document.getElementById('checkoutModal').classList.add('show');
+}
+
+function confirmCheckout() {
+  const total = getCartTotal();
+  const items = Object.entries(cart).map(([id,qty])=>{
+    const p=products.find(x=>x.id==id);
+    p.stock -= qty;
+    return { name:p.name, emoji:p.emoji, qty, price:p.price };
+  });
+  transactions.push({ time:getTime(), amount:total, items });
+  cart = {};
+  document.getElementById('checkoutModal').classList.remove('show');
+  renderProducts();
+  renderCart();
+  document.getElementById('headerTotal').textContent='$'+getTodayTotal();
+  showToast('✅ 結帳成功！收款 $'+total);
+}
+
+// --- Report ---
+function renderReport() {
+  const total = getTodayTotal();
+  const count = transactions.length;
+  const itemCount = transactions.reduce((s,t)=>s+t.items.reduce((ss,i)=>ss+i.qty,0),0);
+  const avg = count>0?Math.round(total/count):0;
+  document.getElementById('rTotal').textContent='$'+total;
+  document.getElementById('rCount').textContent=count;
+  document.getElementById('rItems').textContent=itemCount;
+  document.getElementById('rAvg').textContent='$'+avg;
+  document.getElementById('headerTotal').textContent='$'+total;
+
+  const txList = document.getElementById('txList');
+  if(transactions.length===0){
+    txList.innerHTML='<div class="empty-cart"><span class="icon">📋</span>今天還沒有交易紀錄</div>';
+    return;
+  }
+  txList.innerHTML=[...transactions].reverse().map(t=>`
+    <div class="tx-item">
+      <div>
+        <div class="tx-time">${t.time}</div>
+        <div class="tx-detail">${t.items.map(i=>`${i.emoji}${i.name}x${i.qty}`).join(' · ')}</div>
+      </div>
+      <div class="tx-amount">$${t.amount}</div>
+    </div>
+  `).join('');
+}
+
+// --- Inventory ---
+function renderInventory() {
+  document.getElementById('invList').innerHTML = products.map(p=>{
+    const low = p.stock>0 && p.stock<=5;
+    const out = p.stock===0;
+    return `<div class="inv-item">
+      <span class="inv-emoji">${p.emoji}</span>
+      <div class="inv-info">
+        <div class="inv-name">${p.name}</div>
+        <div class="inv-price">單價 $${p.price} ${out?'<span style="color:var(--red);font-weight:700">已售完</span>':low?'<span style="color:#e67e22;font-weight:700">庫存偏低</span>':''}</div>
+      </div>
+      <div class="inv-stock-control">
+        <button class="qty-btn minus" onclick="adjustStock(${p.id},-1)">−</button>
+        <span class="inv-stock-val">${p.stock}</span>
+        <button class="qty-btn plus" onclick="adjustStock(${p.id},1)">+</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function adjustStock(id, delta) {
+  const p = products.find(x=>x.id===id);
+  p.stock = Math.max(0, p.stock+delta);
+  renderInventory();
+  renderProducts();
+  showToast(`${p.emoji} ${p.name} 庫存：${p.stock}`);
+}
+
+// --- Toast ---
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent=msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2000);
+}
+
+// --- Modal close on bg ---
+document.getElementById('checkoutModal').addEventListener('click', function(e){
+  if(e.target===this) this.classList.remove('show');
+});
+
+// Init
+renderProducts();
+</script>
+</body>
+</html>
